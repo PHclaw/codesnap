@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeSnap - 代码截图美化</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * { font-family: 'Inter', system-ui, sans-serif; }
+    .code-font { font-family: 'JetBrains Mono', 'Fira Code', monospace; }
+    
+    /* 主题样式 */
+    .theme-dracula { background: #282a36; color: #f8f8f2; }
+    .theme-dracula .keyword { color: #ff79c6; }
+    .theme-dracula .string { color: #f1fa8c; }
+    .theme-dracula .comment { color: #6272a4; }
+    .theme-dracula .function { color: #50fa7b; }
+    .theme-dracula .number { color: #bd93f9; }
+    .theme-dracula .operator { color: #ff79c6; }
+    
+    .theme-monokai { background: #272822; color: #f8f8f2; }
+    .theme-monokai .keyword { color: #f92672; }
+    .theme-monokai .string { color: #e6db74; }
+    .theme-monokai .comment { color: #75715e; }
+    .theme-monokai .function { color: #a6e22e; }
+    .theme-monokai .number { color: #ae81ff; }
+    
+    .theme-github { background: #ffffff; color: #24292e; }
+    .theme-github .keyword { color: #d73a49; }
+    .theme-github .string { color: #032f62; }
+    .theme-github .comment { color: #6a737d; }
+    .theme-github .function { color: #6f42c1; }
+    .theme-github .number { color: #005cc5; }
+    
+    .theme-onedark { background: #282c34; color: #abb2bf; }
+    .theme-onedark .keyword { color: #c678dd; }
+    .theme-onedark .string { color: #98c379; }
+    .theme-onedark .comment { color: #5c6370; }
+    .theme-onedark .function { color: #61afef; }
+    .theme-onedark .number { color: #d19a66; }
+    
+    .theme-nord { background: #2e3440; color: #d8dee9; }
+    .theme-nord .keyword { color: #81a1c1; }
+    .theme-nord .string { color: #a3be8c; }
+    .theme-nord .comment { color: #616e88; }
+    .theme-nord .function { color: #88c0d0; }
+    .theme-nord .number { color: #b48ead; }
+    
+    .theme-ayu { background: #0f1419; color: #b3b1ad; }
+    .theme-ayu .keyword { color: #ff8f40; }
+    .theme-ayu .string { color: #c2d94c; }
+    .theme-ayu .comment { color: #5c6773; }
+    .theme-ayu .function { color: #ffb454; }
+    .theme-ayu .number { color: #e6b450; }
+    
+    .line-number {
+      display: inline-block;
+      width: 2.5em;
+      text-align: right;
+      margin-right: 1em;
+      color: inherit;
+      opacity: 0.5;
+      user-select: none;
+    }
+    
+    .code-container {
+      padding: 1.5em;
+      border-radius: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .window-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1em;
+    }
+    
+    .window-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+    
+    .code-line {
+      white-space: pre;
+      min-height: 1.5em;
+    }
+    
+    /* 预览卡片 */
+    .preview-card {
+      border-radius: 16px;
+      padding: 24px;
+      position: relative;
+    }
+    
+    /* 隐藏滚动条 */
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+  <div id="app" class="flex h-screen">
+    <!-- 左侧 - 编辑区 -->
+    <div class="w-96 border-r border-gray-800 flex flex-col bg-gray-900">
+      <div class="p-4 border-b border-gray-800">
+        <h1 class="text-xl font-bold flex items-center gap-2">
+          <span class="text-2xl">📸</span> CodeSnap
+        </h1>
+        <p class="text-sm text-gray-500 mt-1">代码截图美化工具</p>
+      </div>
+      
+      <!-- 代码输入 -->
+      <div class="p-4 border-b border-gray-800">
+        <label class="block text-sm font-medium text-gray-400 mb-2">代码内容</label>
+        <textarea id="codeInput" 
+          class="w-full h-48 bg-gray-800 border border-gray-700 rounded-lg p-3 text-sm code-font resize-none focus:outline-none focus:border-purple-500"
+          placeholder="粘贴代码..." spellcheck="false"></textarea>
+      </div>
+      
+      <!-- 语言选择 -->
+      <div class="p-4 border-b border-gray-800">
+        <label class="block text-sm font-medium text-gray-400 mb-2">编程语言</label>
+        <select id="langSelect" class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-500">
+          <option value="auto">自动检测</option>
+          <option value="javascript">JavaScript</option>
+          <option value="typescript">TypeScript</option>
+          <option value="python">Python</option>
+          <option value="java">Java</option>
+          <option value="go">Go</option>
+          <option value="rust">Rust</option>
+          <option value="cpp">C++</option>
+          <option value="c">C</option>
+          <option value="csharp">C#</option>
+          <option value="php">PHP</option>
+          <option value="ruby">Ruby</option>
+          <option value="swift">Swift</option>
+          <option value="kotlin">Kotlin</option>
+          <option value="sql">SQL</option>
+          <option value="html">HTML</option>
+          <option value="css">CSS</option>
+          <option value="json">JSON</option>
+          <option value="yaml">YAML</option>
+          <option value="markdown">Markdown</option>
+          <option value="shell">Shell</option>
+        </select>
+      </div>
+      
+      <!-- 主题选择 -->
+      <div class="p-4 border-b border-gray-800">
+        <label class="block text-sm font-medium text-gray-400 mb-3">主题风格</label>
+        <div class="grid grid-cols-3 gap-2" id="themeGrid">
+          <button onclick="setTheme('dracula')" class="theme-btn p-3 rounded-lg bg-gray-800 hover:ring-2 ring-purple-500 transition" data-theme="dracula">
+            <div class="w-full h-6 rounded theme-dracula mb-1"></div>
+            <span class="text-xs">Dracula</span>
+          </button>
+          <button onclick="setTheme('monokai')" class="theme-btn p-3 rounded-lg bg-gray-800 hover:ring-2 ring-purple-500 transition" data-theme="monokai">
+            <div class="w-full h-6 rounded theme-monokai mb-1"></div>
+            <span class="text-xs">Monokai</span>
+          </button>
+          <button onclick="setTheme('github')" class="theme-btn p-3 rounded-lg bg-gray-800 hover:ring-2 ring-purple-500 transition" data-theme="github">
+            <div class="w-full h-6 rounded theme-github mb-1"></div>
+            <span class="text-xs">GitHub</span>
+          </button>
+          <button onclick="setTheme('onedark')" class="theme-btn p-3 rounded-lg bg-gray-800 hover:ring-2 ring-purple-500 transition" data-theme="onedark">
+            <div class="w-full h-6 rounded theme-onedark mb-1"></div>
+            <span class="text-xs">One Dark</span>
+          </button>
+          <button onclick="setTheme('nord')" class="theme-btn p-3 rounded-lg bg-gray-800 hover:ring-2 ring-purple-500 transition" data-theme="nord">
+            <div class="w-full h-6 rounded theme-nord mb-1"></div>
+            <span class="text-xs">Nord</span>
+          </button>
+          <button onclick="setTheme('ayu')" class="theme-btn p-3 rounded-lg bg-gray-800 hover:ring-2 ring-purple-500 transition" data-theme="ayu">
+            <div class="w-full h-6 rounded theme-ayu mb-1"></div>
+            <span class="text-xs">Ayu</span>
+          </button>
+        </div>
+      </div>
+      
+      <!-- 设置选项 -->
+      <div class="p-4 border-b border-gray-800 space-y-4">
+        <div class="flex items-center justify-between">
+          <label class="text-sm text-gray-400">显示行号</label>
+          <input type="checkbox" id="showLines" checked class="w-4 h-4 accent-purple-500">
+        </div>
+        <div class="flex items-center justify-between">
+          <label class="text-sm text-gray-400">窗口按钮</label>
+          <input type="checkbox" id="showDots" checked class="w-4 h-4 accent-purple-500">
+        </div>
+        <div class="flex items-center justify-between">
+          <label class="text-sm text-gray-400">字体大小</label>
+          <select id="fontSize" class="bg-gray-800 border border-gray-700 rounded px-2 py-1 text-sm">
+            <option value="12">12px</option>
+            <option value="14" selected>14px</option>
+            <option value="16">16px</option>
+            <option value="18">18px</option>
+            <option value="20">20px</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between">
+          <label class="text-sm text-gray-400">背景颜色</label>
+          <input type="color" id="bgColor" value="#1a1b26" class="w-8 h-8 rounded cursor-pointer">
+        </div>
+      </div>
+      
+      <!-- 导出按钮 -->
+      <div class="p-4 mt-auto">
+        <button onclick="exportImage()" class="w-full py-3 bg-purple-600 hover:bg-purple-500 rounded-lg font-medium transition flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          导出 PNG
+        </button>
+      </div>
+    </div>
+    
+    <!-- 右侧 - 预览区 -->
+    <div class="flex-1 flex items-center justify-center p-8 bg-gray-950" style="background: radial-gradient(circle at 50% 50%, #1a1a2e 0%, #0d0d14 100%);">
+      <div id="previewContainer" class="preview-card" style="background: #1a1b26; padding: 48px;">
+        <div id="codeBlock" class="code-container theme-dracula code-font text-sm">
+          <div class="window-controls">
+            <div class="window-dot" style="background: #ff5f56;"></div>
+            <div class="window-dot" style="background: #ffbd2e;"></div>
+            <div class="window-dot" style="background: #27c93f;"></div>
+          </div>
+          <div id="codeContent">
+            <div class="code-line"><span class="line-number">1</span><span class="comment">// 粘贴代码开始美化...</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentTheme = 'dracula';
+    
+    // 关键词列表
+    const keywords = {
+      javascript: ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'class', 'import', 'export', 'async', 'await', 'new', 'this', 'try', 'catch', 'throw', 'typeof', 'instanceof'],
+      typescript: ['const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'class', 'import', 'export', 'async', 'await', 'new', 'this', 'interface', 'type', 'enum', 'extends', 'implements', 'public', 'private', 'readonly'],
+      python: ['def', 'class', 'return', 'if', 'else', 'elif', 'for', 'while', 'import', 'from', 'as', 'try', 'except', 'with', 'lambda', 'yield', 'True', 'False', 'None', 'and', 'or', 'not', 'in', 'is'],
+      java: ['public', 'private', 'protected', 'class', 'interface', 'extends', 'implements', 'return', 'if', 'else', 'for', 'while', 'new', 'this', 'static', 'final', 'void', 'try', 'catch', 'throw', 'throws'],
+      go: ['package', 'import', 'func', 'return', 'if', 'else', 'for', 'range', 'go', 'defer', 'chan', 'select', 'case', 'default', 'struct', 'interface', 'type', 'var', 'const', 'map'],
+      rust: ['fn', 'let', 'mut', 'pub', 'mod', 'use', 'struct', 'enum', 'impl', 'trait', 'if', 'else', 'for', 'while', 'loop', 'match', 'return', 'self', 'Self', 'const', 'static'],
+    };
+    
+    // 检测语言
+    function detectLanguage(code) {
+      if (code.includes('func ') && code.includes(':=')) return 'go';
+      if (code.includes('fn ') && code.includes('->')) return 'rust';
+      if (code.includes('def ') && code.includes(':')) return 'python';
+      if (code.includes('public ') && code.includes('class ')) return 'java';
+      if (code.includes(': ') && (code.includes('interface') || code.includes('type '))) return 'typescript';
+      if (code.includes('const ') || code.includes('function ')) return 'javascript';
+      return 'javascript';
+    }
+    
+    // 简单语法高亮
+    function highlight(code, lang) {
+      const kw = keywords[lang] || keywords.javascript;
+      
+      // 字符串
+      code = code.replace(/(["'`])(?:(?!\1)[^\\]|\\.)*\1/g, '<span class="string">$&</span>');
+      
+      // 数字
+      code = code.replace(/\b(\d+\.?\d*)\b/g, '<span class="number">$1</span>');
+      
+      // 注释
+      code = code.replace(/(\/\/.*$)/gm, '<span class="comment">$1</span>');
+      code = code.replace(/(#.*$)/gm, '<span class="comment">$1</span>');
+      code = code.replace(/(\/\*[\s\S]*?\*\/)/g, '<span class="comment">$1</span>');
+      
+      // 关键词
+      const kwPattern = new RegExp(`\\b(${kw.join('|')})\\b`, 'g');
+      code = code.replace(kwPattern, '<span class="keyword">$1</span>');
+      
+      // 函数调用
+      code = code.replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/g, '<span class="function">$1</span>(');
+      
+      return code;
+    }
+    
+    // 渲染代码
+    function renderCode() {
+      const input = document.getElementById('codeInput').value;
+      const showLines = document.getElementById('showLines').checked;
+      const showDots = document.getElementById('showDots').checked;
+      const fontSize = document.getElementById('fontSize').value;
+      const bgColor = document.getElementById('bgColor').value;
+      const lang = document.getElementById('langSelect').value === 'auto' 
+        ? detectLanguage(input) 
+        : document.getElementById('langSelect').value;
+      
+      const codeBlock = document.getElementById('codeBlock');
+      const codeContent = document.getElementById('codeContent');
+      const previewContainer = document.getElementById('previewContainer');
+      
+      // 设置主题
+      codeBlock.className = `code-container theme-${currentTheme} code-font`;
+      codeBlock.style.fontSize = fontSize + 'px';
+      
+      // 窗口按钮
+      const controls = codeBlock.querySelector('.window-controls');
+      controls.style.display = showDots ? 'flex' : 'none';
+      
+      // 背景色
+      previewContainer.style.background = bgColor;
+      
+      // 渲染代码行
+      const lines = input.split('\n');
+      let html = '';
+      
+      lines.forEach((line, i) => {
+        const highlighted = highlight(line.replace(/</g, '&lt;').replace(/>/g, '&gt;'), lang);
+        const lineNum = showLines ? `<span class="line-number">${i + 1}</span>` : '';
+        html += `<div class="code-line">${lineNum}${highlighted || ' '}</div>`;
+      });
+      
+      codeContent.innerHTML = html;
+    }
+    
+    // 设置主题
+    function setTheme(theme) {
+      currentTheme = theme;
+      
+      // 更新按钮状态
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.classList.remove('ring-2');
+        if (btn.dataset.theme === theme) {
+          btn.classList.add('ring-2');
+        }
+      });
+      
+      renderCode();
+    }
+    
+    // 导出图片
+    async function exportImage() {
+      const container = document.getElementById('previewContainer');
+      
+      try {
+        const canvas = await html2canvas(container, {
+          scale: 2,
+          backgroundColor: null,
+          logging: false
+        });
+        
+        const link = document.createElement('a');
+        link.download = `codesnap-${Date.now()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } catch (err) {
+        console.error('Export failed:', err);
+        alert('导出失败，请重试');
+      }
+    }
+    
+    // 事件监听
+    document.getElementById('codeInput').addEventListener('input', renderCode);
+    document.getElementById('langSelect').addEventListener('change', renderCode);
+    document.getElementById('showLines').addEventListener('change', renderCode);
+    document.getElementById('showDots').addEventListener('change', renderCode);
+    document.getElementById('fontSize').addEventListener('change', renderCode);
+    document.getElementById('bgColor').addEventListener('input', renderCode);
+    
+    // 粘贴事件
+    document.addEventListener('paste', (e) => {
+      const text = e.clipboardData.getData('text');
+      if (text && document.activeElement.tagName !== 'TEXTAREA') {
+        document.getElementById('codeInput').value = text;
+        renderCode();
+      }
+    });
+    
+    // 初始化
+    setTheme('dracula');
+    
+    // 示例代码
+    const exampleCode = `const fibonacci = (n) => {
+  if (n <= 1) return n;
+  return fibonacci(n - 1) + fibonacci(n - 2);
+};
+
+// 计算前10个斐波那契数
+const results = Array.from({ length: 10 }, (_, i) => 
+  fibonacci(i)
+);
+
+console.log(results);
+// [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]`;
+    
+    document.getElementById('codeInput').value = exampleCode;
+    renderCode();
+  </script>
+</body>
+</html>
